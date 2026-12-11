@@ -388,11 +388,7 @@
 
   // Display the initial scene.
   switchScene(scenes[0]);
-
-})();
-
-// Кнопка гироскопа с поддержкой разрешения iOS (Safari / Chrome на iPhone)
-(function() {
+// Кнопка гироскопа с поддержкой iOS
   var gyroBtn = document.createElement('button');
   gyroBtn.innerHTML = '🧭';
   gyroBtn.title = 'Управление гироскопом';
@@ -400,19 +396,25 @@
   document.body.appendChild(gyroBtn);
 
   var gyroActive = false;
-  var initialAlpha = null, initialBeta = null, initialGamma = null;
+  var initialAlpha = null;
 
   function handleOrientation(event) {
     if (!gyroActive || event.alpha === null) return;
     if (initialAlpha === null) {
       initialAlpha = event.alpha;
-      initialBeta = event.beta;
     }
     var view = viewer.view();
     var yaw = (initialAlpha - event.alpha) * (Math.PI / 180);
     var pitch = (event.beta - 90) * (Math.PI / 180);
     view.setYaw(yaw);
     view.setPitch(Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitch)));
+  }
+
+  function enableGyro() {
+    gyroActive = true;
+    initialAlpha = null;
+    window.addEventListener('deviceorientation', handleOrientation);
+    gyroBtn.style.background = '#61817A';
   }
 
   gyroBtn.addEventListener('click', function() {
@@ -423,22 +425,28 @@
       return;
     }
 
+    // Если тур открыт внутри iframe на iPhone — открываем в новой вкладке, иначе Safari заблокирует датчики
+    var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    var inIframe = window.self !== window.top;
+    if (isIOS && inIframe) {
+      window.open(window.location.href, '_blank');
+      return;
+    }
+
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
       DeviceOrientationEvent.requestPermission()
         .then(function(response) {
           if (response === 'granted') {
-            gyroActive = true;
-            initialAlpha = null;
-            window.addEventListener('deviceorientation', handleOrientation);
-            gyroBtn.style.background = '#61817A';
+            enableGyro();
+          } else {
+            alert('Доступ к гироскопу запрещен. Перезагрузите страницу и нажмите «Разрешить».');
           }
         })
-        .catch(console.error);
+        .catch(function(err) {
+          alert('Ошибка датчика: ' + err);
+        });
     } else {
-      gyroActive = true;
-      initialAlpha = null;
-      window.addEventListener('deviceorientation', handleOrientation);
-      gyroBtn.style.background = '#61817A';
+      enableGyro();
     }
   });
 })();
