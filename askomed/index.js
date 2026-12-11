@@ -390,3 +390,55 @@
   switchScene(scenes[0]);
 
 })();
+
+// Кнопка гироскопа с поддержкой разрешения iOS (Safari / Chrome на iPhone)
+(function() {
+  var gyroBtn = document.createElement('button');
+  gyroBtn.innerHTML = '🧭';
+  gyroBtn.title = 'Управление гироскопом';
+  gyroBtn.style.cssText = 'position:fixed;top:10px;right:55px;z-index:9999;width:36px;height:36px;border:none;border-radius:4px;background:rgba(58,68,84,0.8);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;';
+  document.body.appendChild(gyroBtn);
+
+  var gyroActive = false;
+  var initialAlpha = null, initialBeta = null, initialGamma = null;
+
+  function handleOrientation(event) {
+    if (!gyroActive || event.alpha === null) return;
+    if (initialAlpha === null) {
+      initialAlpha = event.alpha;
+      initialBeta = event.beta;
+    }
+    var view = viewer.view();
+    var yaw = (initialAlpha - event.alpha) * (Math.PI / 180);
+    var pitch = (event.beta - 90) * (Math.PI / 180);
+    view.setYaw(yaw);
+    view.setPitch(Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitch)));
+  }
+
+  gyroBtn.addEventListener('click', function() {
+    if (gyroActive) {
+      gyroActive = false;
+      window.removeEventListener('deviceorientation', handleOrientation);
+      gyroBtn.style.background = 'rgba(58,68,84,0.8)';
+      return;
+    }
+
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission()
+        .then(function(response) {
+          if (response === 'granted') {
+            gyroActive = true;
+            initialAlpha = null;
+            window.addEventListener('deviceorientation', handleOrientation);
+            gyroBtn.style.background = '#61817A';
+          }
+        })
+        .catch(console.error);
+    } else {
+      gyroActive = true;
+      initialAlpha = null;
+      window.addEventListener('deviceorientation', handleOrientation);
+      gyroBtn.style.background = '#61817A';
+    }
+  });
+})();
